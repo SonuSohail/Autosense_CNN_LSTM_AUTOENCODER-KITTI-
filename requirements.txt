@@ -1,0 +1,6 @@
+flask
+pandas
+numpy
+opencv-python
+scikit-learn
+# Chart.js is a frontend JavaScript library loaded via CDN in frontend/index.html.

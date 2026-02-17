@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AutoSense Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+      :root {
+        --bg-1: #f6f7ef;
+        --bg-2: #d8efe1;
+        --surface: rgba(255, 255, 255, 0.8);
+        --surface-strong: rgba(255, 255, 255, 0.93);
+        --ink: #12221b;
+        --muted: #4f6559;
+        --accent: #0e7a63;
+        --accent-2: #e66a2d;
+        --line: rgba(14, 122, 99, 0.18);
+        --warn: #9d3f0f;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Space Grotesk", sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at 85% -10%, rgba(230, 106, 45, 0.2), transparent 45%),
+          radial-gradient(circle at 5% 15%, rgba(14, 122, 99, 0.2), transparent 40%),
+          linear-gradient(155deg, var(--bg-1), var(--bg-2));
+      }
+
+      .shell {
+        width: min(1280px, 92vw);
+        margin: 28px auto 36px;
+      }
+
+      .hero {
+        padding: 20px 24px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--surface-strong);
+        backdrop-filter: blur(8px);
+      }
+
+      .hero h1 {
+        margin: 0 0 8px;
+        font-size: clamp(1.35rem, 2vw, 2rem);
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .summary-cards {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+      }
+
+      .summary-card {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+        padding: 12px 14px;
+      }
+
+      .summary-card .label {
+        font-size: 0.78rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+      }
+
+      .summary-card .value {
+        margin-top: 8px;
+        font-size: 1.15rem;
+        font-weight: 700;
+      }
+
+      .grid {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .panel {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--surface);
+        padding: 14px;
+        min-height: 260px;
+      }
+
+      .panel h2 {
+        margin: 0 0 10px;
+        font-size: 1.02rem;
+      }
+
+      .chart-wrap {
+        position: relative;
+        width: 100%;
+        height: clamp(220px, 32vh, 300px);
+        flex: 0 0 auto;
+      }
+
+      .panel canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+      }
+
+      .panel .empty {
+        display: none;
+        margin: 10px 0 0;
+        color: var(--warn);
+        font-size: 0.9rem;
+      }
+
+      #trajectory-panel {
+        grid-column: span 6;
+      }
+      #motion-panel {
+        grid-column: span 6;
+      }
+      #confidence-panel {
+        grid-column: span 6;
+      }
+      #image-compare-panel {
+        grid-column: span 6;
+      }
+      #accuracy-panel {
+        grid-column: span 3;
+      }
+      #anomaly-panel {
+        grid-column: span 3;
+      }
+      #sensor-health-panel {
+        grid-column: span 4;
+      }
+      #anomaly-timeline-panel {
+        grid-column: span 8;
+      }
+      #motion-comparison-panel {
+        grid-column: span 6;
+      }
+      #correlation-speed-panel {
+        grid-column: span 3;
+      }
+      #correlation-distance-panel {
+        grid-column: span 3;
+      }
+      #trajectory-animation-panel {
+        grid-column: span 12;
+      }
+
+      .trajectory-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+
+      .trajectory-controls button {
+        border: 1px solid var(--line);
+        background: var(--surface-strong);
+        color: var(--ink);
+        padding: 6px 12px;
+        border-radius: 10px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .trajectory-controls input[type="range"] {
+        flex: 1 1 260px;
+        accent-color: var(--accent);
+      }
+
+      .trajectory-step {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+
+      .image-compare-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .image-card {
+        margin: 0;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-strong);
+        padding: 8px;
+      }
+
+      .image-card figcaption {
+        margin: 0 0 8px;
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+
+      .image-card img {
+        display: block;
+        width: 100%;
+        height: clamp(170px, 25vh, 250px);
+        border-radius: 10px;
+        object-fit: cover;
+        border: 1px solid var(--line);
+        background: rgba(79, 101, 89, 0.12);
+      }
+
+      .image-meta {
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: 0.84rem;
+      }
+
+      @media (max-width: 760px) {
+        .image-compare-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 980px) {
+        #trajectory-panel,
+        #motion-panel,
+        #confidence-panel,
+        #image-compare-panel,
+        #accuracy-panel,
+        #anomaly-panel,
+        #sensor-health-panel,
+        #anomaly-timeline-panel,
+        #motion-comparison-panel,
+        #correlation-speed-panel,
+        #correlation-distance-panel,
+        #trajectory-animation-panel {
+          grid-column: span 12;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <section class="hero">
+        <h1>AutoSense: Multi-Sensor Fusion Dashboard</h1>
+        <p>Trajectory, motion, confidence, prediction quality, and anomaly health from KITTI raw data.</p>
+      </section>
+
+      <section class="summary-cards">
+        <article class="summary-card"><div class="label">Frames</div><div class="value" id="sum-frames">-</div></article>
+        <article class="summary-card"><div class="label">Avg Confidence</div><div class="value" id="sum-confidence">-</div></article>
+        <article class="summary-card"><div class="label">Max Speed (m/s)</div><div class="value" id="sum-speed">-</div></article>
+        <article class="summary-card"><div class="label">Min Distance (m)</div><div class="value" id="sum-distance">-</div></article>
+        <article class="summary-card"><div class="label">Acc Before/After</div><div class="value" id="sum-accuracy">-</div></article>
+        <article class="summary-card"><div class="label">Anomaly Rate</div><div class="value" id="sum-anomaly-rate">-</div></article>
+      </section>
+
+      <section class="grid">
+        <article class="panel" id="trajectory-panel">
+          <h2>Vehicle Trajectory</h2>
+          <div class="chart-wrap">
+            <canvas id="trajectoryChart"></canvas>
+          </div>
+          <p class="empty" id="trajectory-empty"></p>
+        </article>
+
+        <article class="panel" id="motion-panel">
+          <h2>Motion Profile</h2>
+          <div class="chart-wrap">
+            <canvas id="motionChart"></canvas>
+          </div>
+          <p class="empty" id="motion-empty"></p>
+        </article>
+
+        <article class="panel" id="confidence-panel">
+          <h2>Confidence Over Time</h2>
+          <div class="chart-wrap">
+            <canvas id="confidenceChart"></canvas>
+          </div>
+          <p class="empty" id="confidence-empty"></p>
+        </article>
+
+        <article class="panel" id="accuracy-panel">
+          <h2>Accuracy Comparison</h2>
+          <div class="chart-wrap">
+            <canvas id="accuracyChart"></canvas>
+          </div>
+          <p class="empty" id="accuracy-empty"></p>
+        </article>
+
+        <article class="panel" id="image-compare-panel">
+          <h2>Before vs After Fusion Frame</h2>
+          <div class="image-compare-grid">
+            <figure class="image-card">
+              <figcaption>Before (Raw Camera)</figcaption>
+              <img id="before-fusion-image" alt="Raw camera frame before fusion" loading="lazy" />
+            </figure>
+            <figure class="image-card">
+              <figcaption>After (Processed)</figcaption>
+              <img id="after-fusion-image" alt="Processed frame after fusion" loading="lazy" />
+            </figure>
+          </div>
+          <p class="image-meta" id="image-compare-meta"></p>
+          <p class="empty" id="image-compare-empty"></p>
+        </article>
+
+        <article class="panel" id="anomaly-panel">
+          <h2>Sensor Health (Anomalies)</h2>
+          <div class="chart-wrap">
+            <canvas id="anomalyChart"></canvas>
+          </div>
+          <p class="empty" id="anomaly-empty"></p>
+        </article>
+
+        <article class="panel" id="sensor-health-panel">
+          <h2>Per-Sensor Health Status</h2>
+          <div class="chart-wrap">
+            <canvas id="sensorHealthChart"></canvas>
+          </div>
+          <p class="empty" id="sensor-health-empty"></p>
+        </article>
+
+        <article class="panel" id="anomaly-timeline-panel">
+          <h2>Anomaly Timeline</h2>
+          <div class="chart-wrap">
+            <canvas id="anomalyTimelineChart"></canvas>
+          </div>
+          <p class="empty" id="anomaly-timeline-empty"></p>
+        </article>
+
+        <article class="panel" id="motion-comparison-panel">
+          <h2>Raw vs Smoothed Motion Comparison</h2>
+          <div class="chart-wrap">
+            <canvas id="motionComparisonChart"></canvas>
+          </div>
+          <p class="empty" id="motion-comparison-empty"></p>
+        </article>
+
+        <article class="panel" id="correlation-speed-panel">
+          <h2>Correlation: Confidence vs Speed</h2>
+          <div class="chart-wrap">
+            <canvas id="correlationSpeedChart"></canvas>
+          </div>
+          <p class="empty" id="correlation-speed-empty"></p>
+        </article>
+
+        <article class="panel" id="correlation-distance-panel">
+          <h2>Correlation: Confidence vs Distance</h2>
+          <div class="chart-wrap">
+            <canvas id="correlationDistanceChart"></canvas>
+          </div>
+          <p class="empty" id="correlation-distance-empty"></p>
+        </article>
+
+        <article class="panel" id="trajectory-animation-panel">
+          <h2>Temporal Trajectory Animation</h2>
+          <div class="trajectory-controls">
+            <button id="trajectory-play" type="button">Play</button>
+            <input id="trajectory-slider" type="range" min="0" max="0" value="0" />
+            <span id="trajectory-step" class="trajectory-step">0 / 0</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="trajectoryAnimationChart"></canvas>
+          </div>
+          <p class="empty" id="trajectory-animation-empty"></p>
+        </article>
+      </section>
+    </div>
+
+    <script>
+      const API_ENDPOINTS = {
+        trajectory: "/trajectory",
+        motion: "/motion",
+        confidence: "/confidence",
+        accuracy: "/accuracy",
+        anomalies: "/anomalies",
+        summary: "/summary",
+        sensorHealth: "/sensor_health",
+        anomalyTimeline: "/anomaly_timeline",
+        motionComparison: "/motion_comparison",
+        correlationData: "/correlation_data",
+        trajectoryAnimation: "/trajectory_animation",
+        imageCompare: "/fusion_image_compare",
+      };
+
+      const chartRefs = {};
+      const trajectoryAnimationState = {
+        points: [],
+        index: 0,
+        timerId: null,
+      };
+
+      function asNumber(value, digits = 3) {
+        if (value === null || value === undefined || Number.isNaN(Number(value))) {
+          return "-";
+        }
+        return Number(value).toFixed(digits);
+      }
+
+      function setEmptyMessage(elementId, message) {
+        const el = document.getElementById(elementId);
+        el.textContent = message || "";
+        el.style.display = message ? "block" : "none";
+      }
+
+      function destroyChart(id) {
+        if (chartRefs[id]) {
+          chartRefs[id].destroy();
+          chartRefs[id] = null;
+        }
+      }
+
+      function stopTrajectoryAnimation() {
+        if (trajectoryAnimationState.timerId) {
+          clearInterval(trajectoryAnimationState.timerId);
+          trajectoryAnimationState.timerId = null;
+        }
+        const playButton = document.getElementById("trajectory-play");
+        if (playButton) {
+          playButton.textContent = "Play";
+        }
+      }
+
+      function sensorStatusColor(status) {
+        if (status === "healthy") return "rgba(14, 122, 99, 0.8)";
+        if (status === "degraded") return "rgba(230, 106, 45, 0.8)";
+        return "rgba(157, 63, 15, 0.8)";
+      }
+
+      async function fetchJson(url) {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} from ${url}`);
+        }
+        return response.json();
+      }
+
+      function buildTrajectory(data) {
+        destroyChart("trajectory");
+        const points = (data.trajectory || []).map((item) => ({
+          x: item.lon ?? item.longitude,
+          y: item.lat ?? item.latitude,
+        })).filter((item) => item.x !== undefined && item.y !== undefined);
+
+        if (!points.length) {
+          setEmptyMessage("trajectory-empty", data.warning || "Trajectory data unavailable.");
+          return;
+        }
+        setEmptyMessage("trajectory-empty", "");
+        chartRefs.trajectory = new Chart(document.getElementById("trajectoryChart"), {
+          type: "scatter",
+          data: {
+            datasets: [{
+              label: "Trajectory",
+              data: points,
+              borderColor: "#0e7a63",
+              backgroundColor: "rgba(14, 122, 99, 0.28)",
+              pointRadius: 2,
+              showLine: true,
+              tension: 0.1,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { title: { display: true, text: "Longitude" } },
+              y: { title: { display: true, text: "Latitude" } },
+            },
+          },
+        });
+      }
+
+      function buildMotion(data) {
+        destroyChart("motion");
+        const records = data.motion || [];
+        if (!records.length) {
+          setEmptyMessage("motion-empty", data.warning || "Motion data unavailable.");
+          return;
+        }
+        setEmptyMessage("motion-empty", "");
+
+        const labels = records.map((item) => item.time || "");
+        chartRefs.motion = new Chart(document.getElementById("motionChart"), {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Smoothed Speed (m/s)",
+                data: records.map((item) => item.speed_smooth),
+                borderColor: "#0e7a63",
+                backgroundColor: "rgba(14, 122, 99, 0.2)",
+                pointRadius: 0,
+                tension: 0.2,
+              },
+              {
+                label: "Object Velocity (m/s)",
+                data: records.map((item) => item.object_velocity),
+                borderColor: "#e66a2d",
+                backgroundColor: "rgba(230, 106, 45, 0.2)",
+                pointRadius: 0,
+                tension: 0.2,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: { x: { display: false } },
+          },
+        });
+      }
+
+      function buildConfidence(data) {
+        destroyChart("confidence");
+        const records = data.confidence || [];
+        if (!records.length) {
+          setEmptyMessage("confidence-empty", data.warning || "Confidence data unavailable.");
+          return;
+        }
+        setEmptyMessage("confidence-empty", "");
+
+        chartRefs.confidence = new Chart(document.getElementById("confidenceChart"), {
+          type: "line",
+          data: {
+            labels: records.map((item) => item.time || ""),
+            datasets: [{
+              label: "Confidence",
+              data: records.map((item) => item.confidence),
+              borderColor: "#0f5fcb",
+              backgroundColor: "rgba(15, 95, 203, 0.18)",
+              pointRadius: 0,
+              fill: true,
+              tension: 0.18,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { display: false },
+              y: { min: 0, max: 1 },
+            },
+          },
+        });
+      }
+
+      function buildAccuracy(data) {
+        destroyChart("accuracy");
+        const before = data.before;
+        const after = data.after;
+        if (!before || !after) {
+          setEmptyMessage("accuracy-empty", (data.warnings || [])[0] || "Accuracy data unavailable.");
+          return;
+        }
+        setEmptyMessage("accuracy-empty", "");
+
+        chartRefs.accuracy = new Chart(document.getElementById("accuracyChart"), {
+          type: "bar",
+          data: {
+            labels: ["Accuracy", "Precision", "Recall"],
+            datasets: [
+              {
+                label: "Before",
+                data: [before.accuracy, before.precision, before.recall],
+                backgroundColor: "rgba(79, 101, 89, 0.55)",
+              },
+              {
+                label: "After",
+                data: [after.accuracy, after.precision, after.recall],
+                backgroundColor: "rgba(14, 122, 99, 0.72)",
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { min: 0, max: 1 } },
+          },
+        });
+      }
+
+      function buildImageCompare(data) {
+        const beforeImage = document.getElementById("before-fusion-image");
+        const afterImage = document.getElementById("after-fusion-image");
+        const meta = document.getElementById("image-compare-meta");
+        const beforeUrl = data.before_url || "";
+        const afterUrl = data.after_url || "";
+        const warnings = data.warnings || [];
+        const frame = data.frame || "";
+        const pairCount = Number.isFinite(data.count) ? data.count : null;
+
+        if (!beforeUrl && !afterUrl) {
+          beforeImage.removeAttribute("src");
+          afterImage.removeAttribute("src");
+          beforeImage.style.display = "none";
+          afterImage.style.display = "none";
+          meta.textContent = "";
+          setEmptyMessage("image-compare-empty", warnings[0] || "Before/after images unavailable.");
+          return;
+        }
+
+        if (beforeUrl) {
+          beforeImage.src = beforeUrl;
+          beforeImage.style.display = "block";
+        } else {
+          beforeImage.removeAttribute("src");
+          beforeImage.style.display = "none";
+        }
+
+        if (afterUrl) {
+          afterImage.src = afterUrl;
+          afterImage.style.display = "block";
+        } else {
+          afterImage.removeAttribute("src");
+          afterImage.style.display = "none";
+        }
+
+        meta.textContent = frame
+          ? `Frame: ${frame}${pairCount !== null ? ` | shared pairs: ${pairCount}` : ""}`
+          : "";
+
+        const softWarning = (!beforeUrl || !afterUrl) && warnings.length ? warnings[0] : "";
+        setEmptyMessage("image-compare-empty", softWarning);
+      }
+
+      function buildAnomalies(data) {
+        destroyChart("anomaly");
+        const byRule = (data.summary && data.summary.by_rule) ? data.summary.by_rule : {};
+        const labels = Object.keys(byRule);
+        const values = Object.values(byRule);
+
+        if (!labels.length) {
+          setEmptyMessage("anomaly-empty", (data.warnings || [])[0] || "Anomaly data unavailable.");
+          return;
+        }
+        setEmptyMessage("anomaly-empty", "");
+
+        chartRefs.anomaly = new Chart(document.getElementById("anomalyChart"), {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [{
+              label: "Rule Hits",
+              data: values,
+              backgroundColor: "rgba(230, 106, 45, 0.72)",
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: "y",
+            plugins: { legend: { display: false } },
+          },
+        });
+      }
+
+      function buildSensorHealth(data) {
+        destroyChart("sensorHealth");
+        const sensors = data.sensors || [];
+        if (!sensors.length) {
+          setEmptyMessage("sensor-health-empty", data.warning || "Sensor health data unavailable.");
+          return;
+        }
+        setEmptyMessage("sensor-health-empty", "");
+
+        chartRefs.sensorHealth = new Chart(document.getElementById("sensorHealthChart"), {
+          type: "bar",
+          data: {
+            labels: sensors.map((sensor) => sensor.sensor),
+            datasets: [{
+              label: "Health Score",
+              data: sensors.map((sensor) => sensor.score ?? 0),
+              backgroundColor: sensors.map((sensor) => sensorStatusColor(sensor.status)),
+              borderColor: sensors.map((sensor) => sensorStatusColor(sensor.status)),
+              borderWidth: 1,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: {
+                min: 0,
+                max: 2,
+                ticks: {
+                  stepSize: 1,
+                  callback: (value) => {
+                    if (value === 2) return "Healthy";
+                    if (value === 1) return "Degraded";
+                    return "Faulty";
+                  },
+                },
+              },
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  afterLabel: (context) => {
+                    const sensor = sensors[context.dataIndex];
+                    return `Status: ${sensor.status}`;
+                  },
+                },
+              },
+            },
+          },
+        });
+      }
+
+      function buildAnomalyTimeline(data) {
+        destroyChart("anomalyTimeline");
+        const timeline = data.timeline || [];
+        if (!timeline.length) {
+          setEmptyMessage("anomaly-timeline-empty", (data.warnings || [])[0] || "Anomaly timeline unavailable.");
+          return;
+        }
+        setEmptyMessage("anomaly-timeline-empty", "");
+
+        const labels = timeline.map((row) => row.time);
+        const datasets = [{
+          label: "Total Anomalies",
+          data: timeline.map((row) => row.count),
+          borderColor: "#9d3f0f",
+          backgroundColor: "rgba(157, 63, 15, 0.2)",
+          pointRadius: 0,
+          fill: false,
+          tension: 0.15,
+        }];
+
+        const palette = ["#0e7a63", "#0f5fcb", "#e66a2d", "#8a3ffc", "#f2496b", "#3f8fdd"];
+        const ruleSeries = data.rule_series || {};
+        Object.keys(ruleSeries).forEach((ruleName, idx) => {
+          datasets.push({
+            label: ruleName,
+            data: ruleSeries[ruleName],
+            borderColor: palette[idx % palette.length],
+            backgroundColor: `${palette[idx % palette.length]}33`,
+            pointRadius: 0,
+            fill: false,
+            tension: 0.15,
+          });
+        });
+
+        chartRefs.anomalyTimeline = new Chart(document.getElementById("anomalyTimelineChart"), {
+          type: "line",
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: {
+              x: { display: false },
+              y: { beginAtZero: true },
+            },
+          },
+        });
+      }
+
+      function buildMotionComparison(data) {
+        destroyChart("motionComparison");
+        const records = data.comparison || [];
+        if (!records.length) {
+          setEmptyMessage("motion-comparison-empty", (data.warnings || [])[0] || "Motion comparison unavailable.");
+          return;
+        }
+        setEmptyMessage("motion-comparison-empty", "");
+
+        chartRefs.motionComparison = new Chart(document.getElementById("motionComparisonChart"), {
+          type: "line",
+          data: {
+            labels: records.map((row) => row.time),
+            datasets: [
+              {
+                label: "Raw Speed (GPS)",
+                data: records.map((row) => row.raw_speed),
+                borderColor: "#4f6559",
+                backgroundColor: "rgba(79, 101, 89, 0.2)",
+                pointRadius: 0,
+                tension: 0.2,
+              },
+              {
+                label: "Smoothed Speed",
+                data: records.map((row) => row.smoothed_speed),
+                borderColor: "#0e7a63",
+                backgroundColor: "rgba(14, 122, 99, 0.2)",
+                pointRadius: 0,
+                tension: 0.2,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            scales: { x: { display: false } },
+          },
+        });
+      }
+
+      function buildCorrelationCharts(data) {
+        destroyChart("correlationSpeed");
+        destroyChart("correlationDistance");
+
+        const speedPoints = data.confidence_vs_speed || [];
+        const distancePoints = data.confidence_vs_distance || [];
+
+        if (!speedPoints.length) {
+          setEmptyMessage("correlation-speed-empty", (data.warnings || [])[0] || "Correlation data unavailable.");
+        } else {
+          setEmptyMessage("correlation-speed-empty", "");
+          chartRefs.correlationSpeed = new Chart(document.getElementById("correlationSpeedChart"), {
+            type: "scatter",
+            data: {
+              datasets: [{
+                label: "Confidence vs Speed",
+                data: speedPoints,
+                backgroundColor: "rgba(14, 122, 99, 0.5)",
+                pointRadius: 3,
+              }],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { title: { display: true, text: "Speed (m/s)" } },
+                y: { min: 0, max: 1, title: { display: true, text: "Confidence" } },
+              },
+              plugins: {
+                tooltip: {
+                  callbacks: {
+                    afterBody: (items) => {
+                      const point = items[0]?.raw;
+                      return point && point.time ? `time: ${point.time}` : "";
+                    },
+                  },
+                },
+              },
+            },
+          });
+        }
+
+        if (!distancePoints.length) {
+          setEmptyMessage("correlation-distance-empty", (data.warnings || [])[0] || "Correlation data unavailable.");
+        } else {
+          setEmptyMessage("correlation-distance-empty", "");
+          chartRefs.correlationDistance = new Chart(document.getElementById("correlationDistanceChart"), {
+            type: "scatter",
+            data: {
+              datasets: [{
+                label: "Confidence vs Distance",
+                data: distancePoints,
+                backgroundColor: "rgba(230, 106, 45, 0.5)",
+                pointRadius: 3,
+              }],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { title: { display: true, text: "Distance (m)" } },
+                y: { min: 0, max: 1, title: { display: true, text: "Confidence" } },
+              },
+              plugins: {
+                tooltip: {
+                  callbacks: {
+                    afterBody: (items) => {
+                      const point = items[0]?.raw;
+                      return point && point.time ? `time: ${point.time}` : "";
+                    },
+                  },
+                },
+              },
+            },
+          });
+        }
+      }
+
+      function updateTrajectoryAnimationFrame(index) {
+        const points = trajectoryAnimationState.points;
+        if (!points.length || !chartRefs.trajectoryAnimation) {
+          return;
+        }
+
+        const safeIndex = Math.max(0, Math.min(index, points.length - 1));
+        trajectoryAnimationState.index = safeIndex;
+        const point = points[safeIndex];
+
+        const slider = document.getElementById("trajectory-slider");
+        const step = document.getElementById("trajectory-step");
+        slider.value = String(safeIndex);
+        step.textContent = `${safeIndex + 1} / ${points.length} (${point.time})`;
+
+        chartRefs.trajectoryAnimation.data.datasets[1].data = [{ x: point.x, y: point.y }];
+        chartRefs.trajectoryAnimation.update("none");
+      }
+
+      function buildTrajectoryAnimation(data) {
+        stopTrajectoryAnimation();
+        destroyChart("trajectoryAnimation");
+
+        const trajectory = data.trajectory || [];
+        if (!trajectory.length) {
+          setEmptyMessage("trajectory-animation-empty", data.warning || "Trajectory animation data unavailable.");
+          return;
+        }
+        setEmptyMessage("trajectory-animation-empty", "");
+
+        trajectoryAnimationState.points = trajectory.map((row) => ({
+          x: row.lon ?? row.longitude,
+          y: row.lat ?? row.latitude,
+          time: row.time || "",
+        })).filter((point) => point.x !== undefined && point.y !== undefined);
+
+        if (!trajectoryAnimationState.points.length) {
+          setEmptyMessage("trajectory-animation-empty", "No valid trajectory points for animation.");
+          return;
+        }
+
+        chartRefs.trajectoryAnimation = new Chart(document.getElementById("trajectoryAnimationChart"), {
+          type: "scatter",
+          data: {
+            datasets: [
+              {
+                label: "Path",
+                data: trajectoryAnimationState.points,
+                borderColor: "#0e7a63",
+                backgroundColor: "rgba(14, 122, 99, 0.12)",
+                showLine: true,
+                pointRadius: 0,
+                tension: 0.05,
+              },
+              {
+                label: "Current Position",
+                data: [],
+                backgroundColor: "#e66a2d",
+                borderColor: "#e66a2d",
+                pointRadius: 5,
+                showLine: false,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: true } },
+            scales: {
+              x: { title: { display: true, text: "Longitude" } },
+              y: { title: { display: true, text: "Latitude" } },
+            },
+          },
+        });
+
+        const slider = document.getElementById("trajectory-slider");
+        const playButton = document.getElementById("trajectory-play");
+        slider.min = "0";
+        slider.max = String(trajectoryAnimationState.points.length - 1);
+        slider.value = "0";
+        slider.oninput = (event) => {
+          stopTrajectoryAnimation();
+          updateTrajectoryAnimationFrame(Number(event.target.value));
+        };
+
+        playButton.onclick = () => {
+          if (trajectoryAnimationState.timerId) {
+            stopTrajectoryAnimation();
+            return;
+          }
+
+          playButton.textContent = "Pause";
+          trajectoryAnimationState.timerId = setInterval(() => {
+            const nextIndex = trajectoryAnimationState.index + 1;
+            if (nextIndex >= trajectoryAnimationState.points.length) {
+              stopTrajectoryAnimation();
+              return;
+            }
+            updateTrajectoryAnimationFrame(nextIndex);
+          }, 150);
+        };
+
+        updateTrajectoryAnimationFrame(0);
+      }
+
+      function fillSummary(summaryData, accuracyData, anomalyData, motionData) {
+        const summary = summaryData.summary || {};
+        const before = accuracyData.before || null;
+        const after = accuracyData.after || null;
+
+        const frameCount =
+          summary.frame_count ??
+          (Array.isArray(motionData.motion) ? motionData.motion.length : null);
+        const avgConf = summary.avg_confidence;
+        const maxSpeed = summary.max_speed_mps;
+        const minDistance = summary.min_distance_m;
+        const anomalyRate = summary.anomaly_rate ?? (anomalyData.summary ? anomalyData.summary.anomaly_rate : null);
+
+        document.getElementById("sum-frames").textContent = frameCount ?? "-";
+        document.getElementById("sum-confidence").textContent = asNumber(avgConf);
+        document.getElementById("sum-speed").textContent = asNumber(maxSpeed);
+        document.getElementById("sum-distance").textContent = asNumber(minDistance);
+        document.getElementById("sum-anomaly-rate").textContent = anomalyRate === null || anomalyRate === undefined
+          ? "-"
+          : `${asNumber(anomalyRate * 100, 2)}%`;
+
+        if (before && after) {
+          document.getElementById("sum-accuracy").textContent =
+            `${asNumber(before.accuracy, 2)} / ${asNumber(after.accuracy, 2)}`;
+        } else {
+          document.getElementById("sum-accuracy").textContent = "-";
+        }
+      }
+
+      async function initDashboard() {
+        const entries = Object.entries(API_ENDPOINTS);
+        const results = await Promise.allSettled(entries.map(([, url]) => fetchJson(url)));
+
+        const payload = {};
+        results.forEach((result, idx) => {
+          const key = entries[idx][0];
+          if (result.status === "fulfilled") {
+            payload[key] = result.value;
+          } else {
+            payload[key] = { warning: result.reason.message };
+          }
+        });
+
+        buildTrajectory(payload.trajectory || {});
+        buildMotion(payload.motion || {});
+        buildConfidence(payload.confidence || {});
+        buildAccuracy(payload.accuracy || {});
+        buildImageCompare(payload.imageCompare || {});
+        buildAnomalies(payload.anomalies || {});
+        buildSensorHealth(payload.sensorHealth || {});
+        buildAnomalyTimeline(payload.anomalyTimeline || {});
+        buildMotionComparison(payload.motionComparison || {});
+        buildCorrelationCharts(payload.correlationData || {});
+        buildTrajectoryAnimation(payload.trajectoryAnimation || {});
+        fillSummary(
+          payload.summary || {},
+          payload.accuracy || {},
+          payload.anomalies || {},
+          payload.motion || {}
+        );
+      }
+
+      initDashboard();
+    </script>
+  </body>
+</html>
